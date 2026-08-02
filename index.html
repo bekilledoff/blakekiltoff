@@ -1269,22 +1269,20 @@
       if (cached) return JSON.parse(cached);
     } catch (_) {}
 
-    // 3. Geocoding API
-    const url = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${CONFIG.GOOGLE_API_KEY}`;
-    try {
-      const res = await fetch(url);
-      const data = await res.json();
-      if (data.status === "OK" && data.results.length) {
-        const { lat, lng } = data.results[0].geometry.location;
-        const result = { lat, lng };
-        try { localStorage.setItem(cacheKey, JSON.stringify(result)); } catch (_) {}
-        return result;
-      }
-      console.warn(`Geocoding failed for "${address}" — status: ${data.status}`);
-    } catch (e) {
-      console.warn(`Geocoding error for "${address}":`, e);
-    }
-    return null;
+    // 3. Maps JS Geocoder (uses the already-loaded Maps JS API — no separate Geocoding API needed)
+    return new Promise(resolve => {
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address }, (results, status) => {
+        if (status === "OK" && results.length) {
+          const result = { lat: results[0].geometry.location.lat(), lng: results[0].geometry.location.lng() };
+          try { localStorage.setItem(cacheKey, JSON.stringify(result)); } catch (_) {}
+          resolve(result);
+        } else {
+          console.warn(`Geocoding failed for "${address}" — status: ${status}`);
+          resolve(null);
+        }
+      });
+    });
   }
 
   // ── Console helpers ───────────────────────────────────────────────────────
